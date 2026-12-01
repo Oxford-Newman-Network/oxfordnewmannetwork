@@ -247,7 +247,7 @@ class Component extends DCLogic {
     term: {
       label: 'Seminars \u2014 current term', title: 'Current term', kind: 'string',
       note: 'Shown above the seminar list and on the home page card.',
-      fields: [{ key: 'value', label: 'Term', type: 'text', hint: 'For example: Michaelmas Term 2026' }]
+      fields: [{ key: 'value', label: 'Term', type: 'text', hint: 'For example: Hilary Term 2027. Hilary and Trinity take the new calendar year: the term after Michaelmas Term 2026 is Hilary Term 2027.' }]
     },
     seminars: {
       label: 'Seminars \u2014 this term', title: "This term's seminars", kind: 'list', add: 'Add a seminar',
@@ -462,12 +462,20 @@ class Component extends DCLogic {
     const value = kind === 'string' ? raw.value : raw;
     this.setState({ status: 'Saving…' });
     this.mod.saveSection(key, value)
-      .then(() => this.setState({ status: 'Saved' }))
+      .then(() => this.setState({ status: this.isSeminarSection(key) ? 'Saved. ' + this.seminarStatus() : 'Saved' }))
       .catch((err) => this.setState({ status: 'It would not save: ' + (err.message || err) }));
   };
 
   goSection(key) {
-    return (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ section: key, status: '' }); window.scrollTo(0, 0); };
+    return (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ section: key, status: this.isSeminarSection(key) ? this.seminarStatus() : '' }); window.scrollTo(0, 0); };
+  }
+
+  // On the three seminar sections, say what the home page box now shows, and flag a
+  // current-term label that does not match the seminar dates.
+  isSeminarSection(key) { return key === 'term' || key === 'seminars' || key === 'nextSeminar'; }
+  seminarStatus() {
+    try { return this.mod && this.mod.seminarCheck ? this.mod.seminarCheck(this.state.content) : ''; }
+    catch (e) { return ''; }
   }
 
   setEmail = (e) => this.setState({ loginEmail: e.target.value });
