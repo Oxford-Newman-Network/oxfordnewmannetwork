@@ -99,12 +99,16 @@
 
       <div style="max-width:1160px;margin:56px auto 0;padding:0 28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:48px;">
         <div>
-          <h2 style="margin:0 0 20px;font-family:'Cormorant Garamond',serif;font-weight:500;font-size:34px;line-height:1;color:#002147;">Next seminar</h2>
+          <h2 style="margin:0 0 20px;font-family:'Cormorant Garamond',serif;font-weight:500;font-size:34px;line-height:1;color:#002147;">{{ nextSeminar.heading }}</h2>
           <div style="background:#002147;color:#F4EEE2;padding:30px 30px 28px;display:flex;flex-direction:column;gap:14px;">
             <p style="margin:0;font-family:'Cormorant Garamond',serif;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:#C9B27C;">{{ nextSeminar.when }}</p>
-            <p style="margin:0;font-family:'Cormorant Garamond',serif;font-size:28px;line-height:1.15;font-style:italic;">{{ nextSeminar.title }}</p>
-            <p style="margin:0;font-size:18px;color:#D9D1C0;">{{ nextSeminar.speaker }}</p>
-            <p style="margin:6px 0 0;font-size:16px;color:#C9B27C;">{{ nextSeminar.where }}</p>
+            <p style="margin:0;font-family:'Cormorant Garamond',serif;font-size:28px;line-height:1.15;font-style:{{ nextSeminar.titleStyle }};">{{ nextSeminar.title }}</p>
+            <sc-if value="{{ nextSeminar.hasSpeaker }}" hint-placeholder-val="{{ true }}">
+              <p style="margin:0;font-size:18px;color:#D9D1C0;">{{ nextSeminar.speaker }}</p>
+            </sc-if>
+            <sc-if value="{{ nextSeminar.hasWhere }}" hint-placeholder-val="{{ true }}">
+              <p style="margin:6px 0 0;font-size:16px;color:#C9B27C;">{{ nextSeminar.where }}</p>
+            </sc-if>
           </div>
           <p style="margin:16px 0 0;font-size:17px;color:#5A5348;line-height:1.5;">{{ home.seminarLine }}<a href="mailto:{{ footer.contactEmail }}?subject=Newsletter%20registration">Join the newsletter</a> to receive each term's card and occasional notices of events, book launches and conferences.</p>
         </div>
@@ -622,7 +626,61 @@ class Component extends DCLogic {
       buttonLabel: 'Newmanseminars@gmail.com',
       contactEmail: 'Newmanseminars@gmail.com'
     }, c.footer || {});
-    const s0 = seminars[0] || { week: '', title: '', speaker: '', where: '' };
+    // Next seminar: the first in this term's list whose date has not passed (London time).
+    // It moves on by itself the day after each seminar. A date that cannot be read counts
+    // as still to come, so a mistyped date never hides a seminar.
+    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const termYear = (String(term).match(/\b(\d{4})\b/) || [])[1];
+    const readDate = (txt) => {
+      const t = String(txt || '').toLowerCase();
+      const day = (t.match(/\b([1-9]|[12]\d|3[01])(?:st|nd|rd|th)?\b/) || [])[1];
+      const mon = MONTHS.findIndex((m) => new RegExp('\\b' + m).test(t));
+      const yr = (t.match(/\b(\d{4})\b/) || [])[1] || termYear;
+      if (!day || mon < 0 || !yr) return null;
+      return { y: Number(yr), m: mon, d: Number(day) };
+    };
+    const todayKey = (() => {
+      try {
+        const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+        const get = (k) => Number((parts.find((x) => x.type === k) || {}).value);
+        return get('year') * 10000 + get('month') * 100 + get('day');
+      } catch (e) { const n = new Date(); return n.getFullYear() * 10000 + (n.getMonth() + 1) * 100 + n.getDate(); }
+    })();
+    const upcoming = seminars.find((s) => {
+      const d = readDate(s && s.date);
+      return !d || (d.y * 10000 + (d.m + 1) * 100 + d.d) >= todayKey;
+    });
+    const boxText = Object.assign({
+      heading: 'Next seminar',
+      emptyKicker: '',
+      emptyTitle: 'No further seminars this term',
+      emptyText: 'The programme for next term will be posted here as soon as it is confirmed.'
+    }, c.nextSeminar || {});
+    let nextSeminar;
+    if (upcoming) {
+      const d = readDate(upcoming.date);
+      const dateLine = d
+        ? DAY_NAMES[new Date(Date.UTC(d.y, d.m, d.d)).getUTCDay()] + ' ' + d.d + ' ' + MONTH_NAMES[d.m]
+        : (upcoming.date || '');
+      const where = [dateLine, upcoming.where].filter(Boolean).join(' · ');
+      nextSeminar = {
+        heading: boxText.heading || 'Next seminar',
+        when: [term, upcoming.week].filter(Boolean).join(' · '),
+        title: upcoming.title || '', titleStyle: 'italic',
+        speaker: upcoming.speaker || '', hasSpeaker: !!upcoming.speaker,
+        where, hasWhere: !!where
+      };
+    } else {
+      nextSeminar = {
+        heading: boxText.heading || 'Next seminar',
+        when: boxText.emptyKicker || term,
+        title: boxText.emptyTitle || '', titleStyle: 'normal',
+        speaker: boxText.emptyText || '', hasSpeaker: !!boxText.emptyText,
+        where: '', hasWhere: false
+      };
+    }
     return {
       navItems,
       isHome: p === 'home', isNews: p === 'news', isSeminars: p === 'seminars',
@@ -643,7 +701,7 @@ class Component extends DCLogic {
       chronology: chronology,
       conferences: conferences.map((x) => Object.assign({}, x, { hasPhoto: !!x.photo, focusPos: focusPos(x.focus, '50% 50%'), fit: fitFor(x.focus) })),
       people: people.map((x) => Object.assign({}, x, { hasPhoto: !!x.photo, focusPos: focusPos(x.focus, '50% 0%'), fit: fitFor(x.focus) })),
-      nextSeminar: { when: term + ' · ' + s0.week, title: s0.title, speaker: s0.speaker, where: s0.where }
+      nextSeminar: nextSeminar
     };
   }
 }

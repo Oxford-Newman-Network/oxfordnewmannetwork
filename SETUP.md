@@ -73,7 +73,8 @@ choose a section on the left:
 | --- | --- |
 | Home page | The line above the quotation, the quotation, the description of the Network |
 | Current term | The term named on the seminars page and the home page card |
-| Seminars | This term's list. The first one is the "Next seminar" on the home page |
+| Seminars — this term | This term's list, in date order. The home page "Next seminar" box shows the next one by date and moves on by itself the day after each seminar |
+| Seminars — home page box | The heading of that box, and the wording it shows once this term's seminars are over |
 | Previous terms | The list at the foot of the seminars page |
 | News | Every news item, its photograph, caption, extract and link |
 | Key dates | The chronology, a block per period; one date per line: `1822 \| Elected Fellow of Oriel.` |
