@@ -162,6 +162,103 @@ export const DEFAULTS = {
   ]
 };
 
+// ---- Seminar dates: used by the home page box and by the admin page's checks ----
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const M = MONTHS.join('|');
+const DAY_FIRST = new RegExp('\\b0?(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(' + M + ')[a-z]*\\.?(?:,?\\s+(\\d{4}))?');
+const MONTH_FIRST = new RegExp('\\b(' + M + ')[a-z]*\\.?\\s+0?(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?');
+
+// Today's date in Oxford, as { y, m (0-11), d }.
+export function londonToday() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+    const get = (k) => Number((parts.find((x) => x.type === k) || {}).value);
+    return { y: get('year'), m: get('month') - 1, d: get('day') };
+  } catch (e) {
+    const n = new Date();
+    return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate() };
+  }
+}
+
+const dayNumber = (x) => Date.UTC(x.y, x.m, x.d) / 86400000;
+
+// Reads '1 February', 'Monday 1st Feb', 'February 1', '1 February 2027'.
+// With no year written, takes the year that puts the date nearest to today, so the
+// term label never has to be right for the box to work. Returns null if unreadable.
+export function readSeminarDate(text, today) {
+  const t = String(text || '').toLowerCase();
+  let day, mon, yr;
+  let hit = t.match(DAY_FIRST);
+  if (hit) { day = hit[1]; mon = hit[2]; yr = hit[3]; }
+  else {
+    hit = t.match(MONTH_FIRST);
+    if (hit) { mon = hit[1]; day = hit[2]; yr = hit[3]; }
+  }
+  if (!hit) return null;
+  const d = Number(day), m = MONTHS.indexOf(mon);
+  if (m < 0 || d < 1 || d > 31) return null;
+  if (yr) return { y: Number(yr), m, d };
+  const now = today || londonToday();
+  let best = null;
+  [now.y - 1, now.y, now.y + 1].forEach((y) => {
+    const gap = Math.abs(dayNumber({ y, m, d }) - dayNumber(now));
+    if (!best || gap < best.gap) best = { y, gap };
+  });
+  return { y: best.y, m, d };
+}
+
+// 'Monday 1 February'
+export function seminarDateLine(dt) {
+  return DAY_NAMES[new Date(Date.UTC(dt.y, dt.m, dt.d)).getUTCDay()] + ' ' + dt.d + ' ' + MONTH_NAMES[dt.m];
+}
+
+// The Oxford term a date falls in, e.g. 'Hilary Term 2027'.
+export function termForDate(dt) {
+  const name = dt.m <= 2 ? 'Hilary' : (dt.m <= 6 ? 'Trinity' : 'Michaelmas');
+  return name + ' Term ' + dt.y;
+}
+
+// The first seminar in the list whose date has not passed. An unreadable date counts
+// as still to come, so a mistyped date never hides a seminar.
+export function pickNextSeminar(seminars, today) {
+  const now = today || londonToday();
+  return (seminars || []).find((s) => {
+    const dt = readSeminarDate(s && s.date, now);
+    return !dt || dayNumber(dt) >= dayNumber(now);
+  }) || null;
+}
+
+// Plain-English check for the admin page: what the home page box shows, and whether
+// the current term label matches the seminar dates.
+export function seminarCheck(content, today) {
+  const c = content || {};
+  const now = today || londonToday();
+  const seminars = Array.isArray(c.seminars) ? c.seminars : [];
+  const term = typeof c.term === 'string' ? c.term : '';
+  const next = pickNextSeminar(seminars, now);
+  let msg;
+  if (next) {
+    const dt = readSeminarDate(next.date, now);
+    msg = 'The home page shows: ' + (dt ? seminarDateLine(dt) + ' ' + dt.y : (next.date || 'no date')) + ' — ' + (next.title || 'untitled') + '.';
+    if (!dt) msg += ' Its date could not be read: write the day and month, for example 1 February.';
+  } else {
+    const box = Object.assign({ emptyTitle: 'No further seminars this term' }, c.nextSeminar || {});
+    msg = 'No seminar in ‘Seminars — this term’ is still to come, so the home page shows: ' + (box.emptyTitle || '(nothing)') + '.';
+  }
+  const ref = next || seminars[0];
+  const refDate = ref && readSeminarDate(ref.date, now);
+  if (refDate) {
+    const expected = termForDate(refDate);
+    const word = expected.split(' ')[0].toLowerCase();
+    const ok = term.toLowerCase().indexOf(word) >= 0 && term.indexOf(String(refDate.y)) >= 0;
+    if (!ok) msg += ' Check ‘Seminars — current term’: the seminar dates fall in ' + expected + ', but it says ' + (term || 'nothing') + '.';
+  }
+  return msg;
+}
+
 export const SECTIONS = ['home', 'term', 'seminars', 'nextSeminar', 'pastTerms', 'news', 'chronology', 'conferences', 'people'];
 
 function cfg() {

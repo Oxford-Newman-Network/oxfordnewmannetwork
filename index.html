@@ -380,7 +380,7 @@ class Component extends DCLogic {
 
   componentDidMount() {
     import('./onn-data.js')
-      .then((m) => { this.defaults = m.DEFAULTS; return m.loadContent(); })
+      .then((m) => { this.defaults = m.DEFAULTS; this.onn = m; return m.loadContent(); })
       .then((content) => this.setState({ content }))
       .catch(() => {});
   }
@@ -626,60 +626,41 @@ class Component extends DCLogic {
       buttonLabel: 'Newmanseminars@gmail.com',
       contactEmail: 'Newmanseminars@gmail.com'
     }, c.footer || {});
-    // Next seminar: the first in this term's list whose date has not passed (London time).
-    // It moves on by itself the day after each seminar. A date that cannot be read counts
-    // as still to come, so a mistyped date never hides a seminar.
-    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-    const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const termYear = (String(term).match(/\b(\d{4})\b/) || [])[1];
-    const readDate = (txt) => {
-      const t = String(txt || '').toLowerCase();
-      const day = (t.match(/\b([1-9]|[12]\d|3[01])(?:st|nd|rd|th)?\b/) || [])[1];
-      const mon = MONTHS.findIndex((m) => new RegExp('\\b' + m).test(t));
-      const yr = (t.match(/\b(\d{4})\b/) || [])[1] || termYear;
-      if (!day || mon < 0 || !yr) return null;
-      return { y: Number(yr), m: mon, d: Number(day) };
-    };
-    const todayKey = (() => {
-      try {
-        const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
-        const get = (k) => Number((parts.find((x) => x.type === k) || {}).value);
-        return get('year') * 10000 + get('month') * 100 + get('day');
-      } catch (e) { const n = new Date(); return n.getFullYear() * 10000 + (n.getMonth() + 1) * 100 + n.getDate(); }
-    })();
-    const upcoming = seminars.find((s) => {
-      const d = readDate(s && s.date);
-      return !d || (d.y * 10000 + (d.m + 1) * 100 + d.d) >= todayKey;
-    });
+    // Next seminar box. The date logic lives in onn-data.js (shared with the admin page's
+    // checks): the first seminar whose date has not passed, moving on the day after each one.
+    // The top line takes the term from the seminar's own date, so it is right even if the
+    // current-term label is not.
     const boxText = Object.assign({
       heading: 'Next seminar',
       emptyKicker: '',
       emptyTitle: 'No further seminars this term',
       emptyText: 'The programme for next term will be posted here as soon as it is confirmed.'
     }, c.nextSeminar || {});
-    let nextSeminar;
-    if (upcoming) {
-      const d = readDate(upcoming.date);
-      const dateLine = d
-        ? DAY_NAMES[new Date(Date.UTC(d.y, d.m, d.d)).getUTCDay()] + ' ' + d.d + ' ' + MONTH_NAMES[d.m]
-        : (upcoming.date || '');
-      const where = [dateLine, upcoming.where].filter(Boolean).join(' · ');
-      nextSeminar = {
-        heading: boxText.heading || 'Next seminar',
-        when: [term, upcoming.week].filter(Boolean).join(' · '),
-        title: upcoming.title || '', titleStyle: 'italic',
-        speaker: upcoming.speaker || '', hasSpeaker: !!upcoming.speaker,
-        where, hasWhere: !!where
-      };
-    } else {
-      nextSeminar = {
-        heading: boxText.heading || 'Next seminar',
-        when: boxText.emptyKicker || term,
-        title: boxText.emptyTitle || '', titleStyle: 'normal',
-        speaker: boxText.emptyText || '', hasSpeaker: !!boxText.emptyText,
-        where: '', hasWhere: false
-      };
+    const onn = this.onn;
+    let nextSeminar = { heading: boxText.heading || 'Next seminar', when: '', title: '', titleStyle: 'normal', speaker: '', hasSpeaker: false, where: '', hasWhere: false };
+    if (onn && this.state.content) {
+      const today = onn.londonToday();
+      const upcoming = onn.pickNextSeminar(seminars, today);
+      if (upcoming) {
+        const dt = onn.readSeminarDate(upcoming.date, today);
+        const dateLine = dt ? onn.seminarDateLine(dt) : (upcoming.date || '');
+        const where = [dateLine, upcoming.where].filter(Boolean).join(' \u00b7 ');
+        nextSeminar = {
+          heading: boxText.heading || 'Next seminar',
+          when: [dt ? onn.termForDate(dt) : term, upcoming.week].filter(Boolean).join(' \u00b7 '),
+          title: upcoming.title || '', titleStyle: 'italic',
+          speaker: upcoming.speaker || '', hasSpeaker: !!upcoming.speaker,
+          where, hasWhere: !!where
+        };
+      } else {
+        nextSeminar = {
+          heading: boxText.heading || 'Next seminar',
+          when: boxText.emptyKicker || term,
+          title: boxText.emptyTitle || '', titleStyle: 'normal',
+          speaker: boxText.emptyText || '', hasSpeaker: !!boxText.emptyText,
+          where: '', hasWhere: false
+        };
+      }
     }
     return {
       navItems,
