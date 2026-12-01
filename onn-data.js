@@ -14,6 +14,12 @@ export const DEFAULTS = {
     { week: 'Week 5', date: '5 Nov', title: 'Paper to be confirmed', speaker: 'Speaker to be announced', where: 'MacGregor Room, Oriel College, 5.30 pm' },
     { week: 'Week 7', date: '19 Nov', title: 'Paper to be confirmed', speaker: 'Speaker to be announced', where: 'MacGregor Room, Oriel College, 5.30 pm' }
   ],
+  nextSeminar: {
+    heading: 'Next seminar',
+    emptyKicker: '',
+    emptyTitle: 'No further seminars this term',
+    emptyText: 'The programme for next term will be posted here as soon as it is confirmed.'
+  },
   pastTerms: [
     { term: 'Trinity Term 2026', items: [] },
     { term: 'Hilary Term 2026', items: [] },
@@ -156,7 +162,7 @@ export const DEFAULTS = {
   ]
 };
 
-export const SECTIONS = ['home', 'term', 'seminars', 'pastTerms', 'news', 'chronology', 'conferences', 'people'];
+export const SECTIONS = ['home', 'term', 'seminars', 'nextSeminar', 'pastTerms', 'news', 'chronology', 'conferences', 'people'];
 
 function cfg() {
   const c = (typeof window !== 'undefined' && window.ONN_CONFIG) || {};

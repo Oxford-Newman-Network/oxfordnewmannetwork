@@ -251,16 +251,26 @@ class Component extends DCLogic {
     },
     seminars: {
       label: 'Seminars \u2014 this term', title: "This term's seminars", kind: 'list', add: 'Add a seminar',
-      note: 'The first seminar in this list is the one shown on the home page.',
+      note: 'Keep them in date order. The home page shows the next one by its date and moves on by itself the day after each seminar.',
       titleKey: 'title',
       fields: [
         { key: 'week', label: 'Week', type: 'text', hint: 'For example: Week 3' },
-        { key: 'date', label: 'Date', type: 'text', hint: 'For example: 22 Oct' },
+        { key: 'date', label: 'Date', type: 'text', hint: 'The day and month, for example: 26 October. The home page reads this to know when to move on to the next seminar.' },
         { key: 'title', label: 'Title of the paper', type: 'text' },
         { key: 'speaker', label: 'Speaker', type: 'text' },
         { key: 'where', label: 'Place and time', type: 'text' },
         { key: 'photo', label: 'Photograph', type: 'image', hint: 'Optional. Nothing shows on the site if you leave this empty.' },
         { key: 'focus', label: 'Which part of the photograph to keep', type: 'text', hint: 'If it has to be cropped: type top, centre, bottom \u2014 or whole to show the entire picture.' }
+      ]
+    },
+    nextSeminar: {
+      label: 'Seminars \u2014 home page box', title: 'The \u2018Next seminar\u2019 box on the home page', kind: 'object',
+      note: 'The box fills itself from \u2018Seminars \u2014 this term\u2019: it shows the next seminar by date. Once this term\u2019s seminars are over it shows the wording below instead, until next term\u2019s seminars are added.',
+      fields: [
+        { key: 'heading', label: 'Heading above the box', type: 'text', hint: 'For example: Next seminar' },
+        { key: 'emptyKicker', label: 'When no seminar is coming up: small line at the top of the box', type: 'text', hint: 'For example: Hilary Term 2027. Leave empty to show the current term.' },
+        { key: 'emptyTitle', label: 'When no seminar is coming up: main line', type: 'text', hint: 'For example: No further seminars this term' },
+        { key: 'emptyText', label: 'When no seminar is coming up: line below', type: 'text', hint: 'Optional. Leave empty for nothing.' }
       ]
     },
     pastTerms: {
@@ -332,7 +342,7 @@ class Component extends DCLogic {
   order = ['home', 'homeCards',
     'pageNewman', 'newmanPictures', 'chronology',
     'pageNews', 'news',
-    'pageSeminars', 'term', 'seminars', 'pastTerms',
+    'pageSeminars', 'term', 'seminars', 'nextSeminar', 'pastTerms',
     'pageConferences', 'conferences',
     'pagePeople', 'people',
     'footer'];
